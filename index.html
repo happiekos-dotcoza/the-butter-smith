@@ -1119,40 +1119,6 @@
     </div>
   </div>
 
-  <!-- IN-PAGE EMBEDDED YOCO IFRAME MODAL (OPTION 3) -->
-  <div id="yoco-popup-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/70 backdrop-blur-md p-3 sm:p-6">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 space-y-4 border border-amber-200 shadow-2xl relative text-amber-950 flex flex-col max-h-[90vh]">
-      
-      <!-- Modal Header -->
-      <div class="flex justify-between items-center border-b border-amber-200 pb-3 shrink-0">
-        <div>
-          <h3 class="brand-font text-xl sm:text-2xl font-extrabold text-amber-950">Secure Card Checkout</h3>
-          <p class="text-xs text-amber-800" id="yoco-modal-ref-label">Order Reference: #</p>
-        </div>
-        <button onclick="closeYocoPopupModal()" class="text-amber-600 hover:text-amber-950 bg-amber-100 w-8 h-8 rounded-full flex items-center justify-center font-bold">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-
-      <!-- Order Total Summary -->
-      <div class="bg-amber-50 p-3 rounded-xl border border-amber-200 flex justify-between items-center text-xs shrink-0">
-        <span class="font-bold text-amber-900">Total Amount Payable:</span>
-        <span class="text-base font-extrabold text-primary" id="yoco-modal-total-display">R0.00</span>
-      </div>
-
-      <!-- Embedded Yoco Payment Iframe Container -->
-      <div class="w-full flex-grow h-[430px] rounded-2xl overflow-hidden border border-amber-200 bg-amber-50/50 relative">
-        <iframe id="yoco-embedded-iframe" src="" class="w-full h-full border-0" allow="payment *" allowpaymentrequest="true" sandbox="allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"></iframe>
-      </div>
-
-      <!-- Modal Footer -->
-      <div class="flex justify-between items-center text-[11px] text-amber-700 pt-2 border-t border-amber-100 shrink-0">
-        <span><i class="fa-solid fa-lock text-green-600 mr-1"></i> 256-Bit SSL Encrypted</span>
-        <button onclick="closeYocoPopupModal()" class="text-amber-800 hover:underline font-semibold">Done / Close Modal</button>
-      </div>
-    </div>
-  </div>
-
   <!-- CONTACT & LOCATION MODAL -->
   <div id="contact-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
     <div class="bg-amber-50/95 border border-amber-200 rounded-2xl sm:rounded-3xl max-w-2xl w-full p-5 sm:p-8 shadow-2xl relative my-auto max-h-[85vh] overflow-y-auto text-amber-950 space-y-5">
@@ -1240,7 +1206,7 @@
 
         <div class="bg-white p-4 rounded-xl border border-amber-200 space-y-2">
           <h3 class="font-bold text-primary text-sm sm:text-base">4. THIRD-PARTY SHARING</h3>
-          <p>We do not sell, rent, or trade your personal information to third parties. Data is shared exclusively with necessary service providers required to fulfill your order (e.g., payment gateways like Yoco, or delivery/courier services).</p>
+          <p>We do not sell, rent, or trade your personal information to third parties. Data is shared exclusively with necessary service providers required to fulfill your order (e.g., payment gateways like iKhokha, or delivery/courier services).</p>
         </div>
 
         <div class="bg-white p-4 rounded-xl border border-amber-200 space-y-2">
@@ -1640,7 +1606,6 @@
       localStorage.setItem('bs_pwa_last_prompt', Date.now().toString());
     }
 
-    // PRELOAD/PREFETCH PRODUCT IMAGES TO BROWSER MEMORY
     function preloadProductImages(prodArray) {
       if (!prodArray || !Array.isArray(prodArray)) return;
       prodArray.forEach(p => {
@@ -3303,11 +3268,14 @@
       });
     }
 
-    function executeOrderSubmission(discountedSubtotal, discountAmount, deliveryFee) {
+    async function executeOrderSubmission(discountedSubtotal, discountAmount, deliveryFee) {
+      if (!currentUser) return alert('Please log in to submit your order.');
+      
       const activeUserEmail = currentUser.email;
       const userKey = sanitizeKey(activeUserEmail);
 
-      db.ref('profiles/' + userKey).once('value', (snap) => {
+      try {
+        const snap = await db.ref('profiles/' + userKey).once('value');
         const prof = snap.val() || {};
         const orderId = 'ORD-' + Date.now().toString().slice(-6);
         const orderTotal = discountedSubtotal + deliveryFee;
@@ -3336,7 +3304,7 @@
           total: orderTotal
         };
 
-        db.ref('orders/' + orderId).set(order);
+        await db.ref('orders/' + orderId).set(order);
 
         const emailParams = {
           order_id: orderId,
@@ -3355,34 +3323,31 @@
         cart = [];
         saveCart();
         toggleCartDrawer();
-
-        openEmbeddedYocoIframeModal(orderId, orderTotal);
         updateLivePresence(`Placed order #${orderId}`);
-      });
-    }
 
-    function openEmbeddedYocoIframeModal(orderId, totalAmount) {
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        const response = await fetch("https://the-butter-smith.vercel.app/api/create-payment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderId: orderId,
+            amountInCents: Math.round(orderTotal * 100),
+            description: `Order #${orderId} - The Butter Smith Deli`
+          })
+        });
 
-      if (isIOS) {
-        window.location.href = 'https://pay.yoco.com/thebuttersmithdeli';
-        return;
+        const result = await response.json();
+
+        if (result.paylinkUrl) {
+          window.location.href = result.paylinkUrl;
+        } else {
+          alert("Could not initialize iKhokha payment gateway. Please try again or contact support.");
+          navigateTo('account');
+        }
+
+      } catch (err) {
+        console.error("Order submission / iKhokha payment error:", err);
+        alert("Unable to process payment request at this time.");
       }
-
-      document.getElementById('yoco-modal-ref-label').textContent = `Order Reference: #${orderId}`;
-      document.getElementById('yoco-modal-total-display').textContent = `R${totalAmount.toFixed(2)}`;
-      
-      const iframe = document.getElementById('yoco-embedded-iframe');
-      iframe.src = 'https://pay.yoco.com/thebuttersmithdeli';
-
-      document.getElementById('yoco-popup-modal').classList.remove('hidden');
-    }
-
-    function closeYocoPopupModal() {
-      const iframe = document.getElementById('yoco-embedded-iframe');
-      iframe.src = '';
-      document.getElementById('yoco-popup-modal').classList.add('hidden');
-      navigateTo('account');
     }
 
     function renderCategories() {
