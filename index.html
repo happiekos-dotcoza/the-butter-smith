@@ -974,6 +974,36 @@
     </div>
   </div>
 
+  <!-- HOLIDAY CLOSURE POPUP MODAL -->
+  <div id="holiday-closed-modal" class="fixed inset-0 z-[60] hidden flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-amber-200 shadow-2xl relative text-center">
+      <button onclick="closeHolidayModal()" class="absolute top-4 right-4 text-amber-600 hover:text-amber-950 bg-amber-100 w-8 h-8 rounded-full flex items-center justify-center font-bold">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="w-14 h-14 bg-amber-100 text-primary rounded-full flex items-center justify-center mx-auto text-2xl font-bold border border-amber-300">
+        <i class="fa-solid fa-gift"></i>
+      </div>
+
+      <div class="space-y-2">
+        <span class="text-xs font-bold text-accent uppercase tracking-wider">Season's Greetings</span>
+        <h3 class="brand-font text-2xl font-extrabold text-amber-950">Thank You For a Wonderful Year!</h3>
+        <p class="text-xs sm:text-sm text-amber-800 leading-relaxed">
+          Thank you to everyone who supported <strong>The Butter Smith Deli</strong> throughout the year.
+        </p>
+        <p class="text-xs sm:text-sm text-amber-900 font-semibold bg-amber-50 p-3 rounded-xl border border-amber-200">
+          We are now closed for the holidays and will reopen for orders on <strong>11 January 2027</strong>.
+        </p>
+      </div>
+
+      <div class="pt-1">
+        <button onclick="closeHolidayModal()" class="w-full bg-primary text-white font-bold py-3.5 rounded-xl hover:opacity-95 transition text-sm shadow-md">
+          Continue Browsing
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- FIRST-TIME VISITOR WELCOME 5% OFF MODAL -->
   <div id="welcome-discount-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-amber-200 shadow-2xl relative text-center">
@@ -1659,12 +1689,9 @@
       resolveVisitorLocationAndLog();
       preloadProductImages(products);
 
-      if (!localStorage.getItem('bs_welcome_shown')) {
-        setTimeout(() => {
-          document.getElementById('welcome-discount-modal').classList.remove('hidden');
-          localStorage.setItem('bs_welcome_shown', 'true');
-        }, 1200);
-      }
+      setTimeout(() => {
+        document.getElementById('holiday-closed-modal').classList.remove('hidden');
+      }, 600);
 
       auth.onAuthStateChanged((user) => {
         currentUser = user;
@@ -2116,6 +2143,7 @@
         });
     }
 
+    function closeHolidayModal() { document.getElementById('holiday-closed-modal').classList.add('hidden'); }
     function closeWelcomeModal() { document.getElementById('welcome-discount-modal').classList.add('hidden'); }
     function openDeliveryBlockedModal() { document.getElementById('delivery-blocked-modal').classList.remove('hidden'); }
     function closeDeliveryBlockedModal() { document.getElementById('delivery-blocked-modal').classList.add('hidden'); }
